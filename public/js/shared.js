@@ -1,5 +1,8 @@
 // Logic used by both the browser and the server.
 
+// Raise this whenever the page and server change together, so open tabs know to reload.
+export const APP_VERSION = 3;
+
 export const ROOM_CODE = /^[a-z0-9]{8}$/;
 // No 0/o/1/l/i, so a code can be read aloud without confusion.
 const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';

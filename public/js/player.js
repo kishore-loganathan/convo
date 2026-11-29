@@ -104,6 +104,7 @@ export function createPlayer({ send, serverNow }) {
   let remote = null; // their incoming tracks
   let capture = null; // our outgoing copy of the playing file
   let silentChecked = null;
+  let reportedAt = -Infinity;
   const seekBar = $('seek');
   let state = null;
   let adapter = null;
@@ -154,6 +155,17 @@ export function createPlayer({ send, serverNow }) {
     }
   }
 
+  /** The other person has no copy to measure, so tell them how long the file is. */
+  function reportDuration() {
+    const item = current();
+    if (item?.kind !== 'file' || item.id !== loadedId || item.duration) return;
+    if (video.readyState < 1 || !Number.isFinite(video.duration)) return;
+    if (performance.now() - reportedAt < 3000) return;
+    reportedAt = performance.now();
+    // Some "video" files turn out to hold only sound; only this side can tell.
+    send({ type: 'duration', itemId: item.id, duration: video.duration, soundOnly: video.videoWidth === 0 });
+  }
+
   /** Browsers cannot decode some soundtracks (Dolby in .mkv files, for example). */
   function checkSound() {
     const item = current();
@@ -187,6 +199,7 @@ export function createPlayer({ send, serverNow }) {
     adapter?.destroy();
     adapter = null;
     loadedId = null;
+    reportedAt = -Infinity;
     capture?.getTracks().forEach((track) => track.stop());
     capture = null;
     streamVideo.srcObject = null;
@@ -202,8 +215,7 @@ export function createPlayer({ send, serverNow }) {
     const isAudio = isAudioItem(item);
     if (needsStream()) {
       $('file-title').textContent = `Waiting for ${item.addedBy}’s ${isAudio ? 'song' : 'video'}…`;
-      $('file-wanted').textContent =
-        `It plays straight from their device, so keep their page open. ${item.src} (${(item.fileSize / 1048576).toFixed(1)} MB)`;
+      $('file-wanted').textContent = `${item.src} (${(item.fileSize / 1048576).toFixed(1)} MB)`;
       $('file-prompt').hidden = false;
       $('audio-title').textContent = item.title;
       showStream();
@@ -336,11 +348,7 @@ export function createPlayer({ send, serverNow }) {
   video.addEventListener('ended', () => reportEnded(loadedId));
   video.addEventListener('loadedmetadata', () => {
     const item = current();
-    // The other person has no copy to measure, so tell them how long it is.
-    if (item?.kind === 'file' && item.id === loadedId && !item.duration && Number.isFinite(video.duration)) {
-      // Some "video" files turn out to hold only sound; only this side can tell.
-      send({ type: 'duration', itemId: item.id, duration: video.duration, soundOnly: video.videoWidth === 0 });
-    }
+    reportDuration();
     sync(true);
   });
   video.addEventListener('error', () => {
@@ -352,12 +360,17 @@ export function createPlayer({ send, serverNow }) {
   setInterval(() => {
     sync();
     followStream();
+    reportDuration();
     checkSound();
     render();
   }, 500);
 
   return {
     needsStream,
+    /** Explains what the wait for the other person's file depends on. */
+    setHint(text) {
+      if ($('file-hint').textContent !== text) $('file-hint').textContent = text;
+    },
     setRemote(tracks) {
       remote = tracks;
       if (needsStream()) showStream();

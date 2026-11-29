@@ -1,4 +1,4 @@
-import { ROOM_CODE, newRoomCode, parseLink } from './shared.js';
+import { APP_VERSION, ROOM_CODE, newRoomCode, parseLink } from './shared.js';
 import { createPlayer } from './player.js';
 import { createCall } from './call.js';
 import { createChat } from './chat.js';
@@ -24,6 +24,7 @@ let view = 'player';
 let inRoom = false; // false while connecting or waiting to be accepted
 let requests = []; // people asking to join
 let unread = 0;
+let linkState = 'new'; // the direct connection between the two devices
 
 const serverNow = () => Date.now() + clockOffset;
 const send = (message) => {
@@ -45,6 +46,7 @@ const call = createCall({
   sendSignal: (data) => send({ type: 'signal', data }),
   onRemote: showRemote,
   onState: (state) => {
+    linkState = state;
     if (state === 'failed') {
       banner('Could not connect your call directly. Chat and playback still work. (The site may need a TURN server.)');
     } else if (state === 'connected') banner('');
@@ -217,6 +219,8 @@ const handlers = {
     setRequests(requests.filter((r) => r.id !== id));
   },
   joined(message) {
+    // Only when the server is newer: during a deploy the page can briefly be ahead.
+    if (message.version > APP_VERSION) return reloadOnce(message.version);
     retryDelay = 1000;
     showRoom();
     banner('');
@@ -232,6 +236,7 @@ const handlers = {
       ping();
     }, 30000);
     call.configure(message.iceServers);
+    linkState = 'new';
     call.wait();
     setPeer(message.peer);
     chat.load(message);
@@ -287,6 +292,16 @@ const handlers = {
     exit(message);
   },
 };
+
+/** A tab left open across an update would misbehave, so load the new page. */
+function reloadOnce(version) {
+  const key = `reloaded-for-${version}`;
+  if (!sessionStorage.getItem(key)) {
+    sessionStorage.setItem(key, '1');
+    return location.reload();
+  }
+  exit('This page is out of date. Close the tab and open the link again.');
+}
 
 function receive(message) {
   handlers[message.type]?.(message);
@@ -381,6 +396,7 @@ function sendStatus() {
       cam: Boolean(call.local.cam),
       screen: Boolean(call.local.screen),
       needsStream: (toldNeedsStream = player.needsStream()),
+      version: APP_VERSION,
     },
   });
 }
@@ -390,8 +406,22 @@ function sendStatus() {
 let toldNeedsStream = false;
 let warnedCannotStream = null;
 
+/** Why the other person's file has not appeared yet, in words they can act on. */
+function streamHint() {
+  if (!peer) return 'The person who opened it is not here. They need to come back and open it again.';
+  const { name, status } = peer;
+  if (!(status.version >= APP_VERSION)) return `Ask ${name} to refresh their page, then open the file again.`;
+  if (status.needsStream) return `${name}’s page no longer has the file. Ask them to tap “Open file” and pick it again.`;
+  if (linkState === 'failed' || linkState === 'disconnected') {
+    return 'Your two devices cannot connect directly. Try the same Wi‑Fi. Across networks the site needs a relay (TURN) server.';
+  }
+  if (linkState !== 'connected') return `Connecting to ${name}’s device… If this stays, your networks may be blocking it.`;
+  return `It plays straight from ${name}’s device. Ask them to keep this page open and in front, and press play.`;
+}
+
 function updateStreaming() {
   if (!inRoom) return;
+  if (player.needsStream()) player.setHint(streamHint());
   if (player.needsStream() !== toldNeedsStream) sendStatus();
   const tracks = peer?.status.needsStream ? player.movieTracks() : null;
   if (tracks?.unsupported && warnedCannotStream !== peer.id) {

@@ -314,6 +314,14 @@ test('read receipts only move forward and never past the last message', () => {
   assert.equal(a.last('receipts').read, 1);
 });
 
+test('each side learns which version the other is running', () => {
+  const { a, b, act } = pair();
+  act(a, 'status', { status: { version: 3 } });
+  assert.equal(b.last('status').status.version, 3);
+  act(a, 'status', { status: { version: 'x' } });
+  assert.equal(b.last('status').status.version, 0);
+});
+
 test('the person with a file reports its length once', () => {
   const { a, b, act, state } = pair();
   act(a, 'load', { item: { kind: 'file', src: 'film.mp4', fileSize: 10 } });
