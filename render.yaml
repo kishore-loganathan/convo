@@ -1,0 +1,17 @@
+# Render Blueprint for the room server.
+services:
+  - type: web
+    name: couple-room
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    # Rooms live in memory, so there must only ever be one instance.
+    numInstances: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ALLOWED_ORIGINS
+        value: https://couple-room-sable.vercel.app

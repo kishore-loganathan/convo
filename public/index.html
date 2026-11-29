@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Couple Room — watch and listen together</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Lobby -->
+  <main id="lobby" class="lobby">
+    <div class="card">
+      <div class="logo">♥</div>
+      <h1>Couple Room</h1>
+      <p class="muted">A private room for two. Watch movies, listen to songs and share your screen, together.</p>
+      <form id="join-form">
+        <label for="name">Your name</label>
+        <input id="name" maxlength="30" required autocomplete="nickname">
+        <label for="code">Room code <span class="muted">(leave empty to create a new room)</span></label>
+        <input id="code" maxlength="200" placeholder="Paste a code or invite link" autocomplete="off">
+        <button id="join-button" class="primary" type="submit">Create room</button>
+        <p id="lobby-error" class="error" role="alert" hidden></p>
+      </form>
+    </div>
+  </main>
+
+  <!-- Room -->
+  <div id="room" class="room" hidden>
+    <header>
+      <strong class="brand">♥ Couple Room</strong>
+      <button id="copy-invite" title="Copy the invite link"><span id="room-code"></span> · Copy invite</button>
+      <span id="presence" class="presence" role="status"></span>
+      <button id="leave">Leave</button>
+    </header>
+
+    <p id="banner" class="banner" role="status" hidden></p>
+
+    <section class="main">
+      <div class="view-tabs" id="view-tabs" hidden>
+        <button data-view="player" aria-pressed="true">Player</button>
+        <button data-view="screen" aria-pressed="false">Shared screen</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <div id="player-view" class="view">
+          <div id="empty" class="notice">
+            <h2>Nothing playing yet</h2>
+            <p class="muted">Paste a YouTube, video or audio link below, pick a file, or share your screen.</p>
+          </div>
+          <video id="video" playsinline preload="auto" hidden></video>
+          <div id="youtube-wrap" class="youtube" hidden><div id="youtube"></div></div>
+          <div id="shield" class="shield" hidden></div>
+          <div id="audio-art" class="audio-art" hidden>
+            <div class="disc" id="disc"></div>
+            <h2 id="audio-title"></h2>
+          </div>
+          <div id="file-prompt" class="notice" hidden>
+            <h2>Choose your copy of this file</h2>
+            <p id="file-wanted" class="muted"></p>
+            <label class="button primary">Choose file<input id="match-file" type="file" accept="video/*,audio/*" hidden></label>
+          </div>
+          <div id="player-error" class="notice" role="alert" hidden></div>
+          <button id="unblock" class="unblock" hidden>▶ Tap to join playback</button>
+        </div>
+        <div id="screen-view" class="view" hidden>
+          <video id="screen-video" autoplay playsinline></video>
+          <span id="screen-label" class="tag"></span>
+        </div>
+        <div id="reactions-layer" class="reactions-layer" aria-hidden="true"></div>
+      </div>
+
+      <div class="controls" id="controls">
+        <button id="play" disabled aria-label="Play">▶</button>
+        <span id="time" class="time">0:00</span>
+        <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Seek">
+        <span id="duration" class="time">0:00</span>
+        <button id="next" disabled aria-label="Next in queue" title="Next in queue">⏭</button>
+        <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Your volume" title="Your volume">
+        <button id="fullscreen" aria-label="Full screen" title="Full screen">⛶</button>
+      </div>
+      <p id="now-playing" class="now-playing muted"></p>
+
+      <form id="add-form" class="add">
+        <input id="link" placeholder="Paste a YouTube, .mp4 or .mp3 link" aria-label="Link to play" autocomplete="off">
+        <button class="primary" type="submit">Play now</button>
+        <button type="button" id="queue-link">Add to queue</button>
+        <label class="button" title="Both of you choose the same file; nothing is uploaded">Open file<input id="open-file" type="file" accept="video/*,audio/*" hidden></label>
+        <p id="add-error" class="error" role="alert" hidden></p>
+      </form>
+
+      <div class="toolbar">
+        <button id="mic" aria-pressed="false">🎙 Mic off</button>
+        <button id="cam" aria-pressed="false">📷 Camera off</button>
+        <button id="share" aria-pressed="false">🖥 Share screen</button>
+        <div id="reaction-bar" class="reaction-bar"></div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="faces">
+        <figure>
+          <video id="peer-cam" autoplay playsinline muted hidden></video>
+          <div class="avatar" id="peer-avatar">?</div>
+          <figcaption id="peer-name">Waiting…</figcaption>
+        </figure>
+        <figure>
+          <video id="my-cam" class="mirror" autoplay playsinline muted hidden></video>
+          <div class="avatar" id="my-avatar">?</div>
+          <figcaption id="my-name">You</figcaption>
+        </figure>
+      </div>
+      <audio id="peer-voice" autoplay></audio>
+
+      <div class="side-tabs">
+        <button data-panel="chat" aria-pressed="true">Chat</button>
+        <button data-panel="queue" aria-pressed="false">Queue <span id="queue-count"></span></button>
+      </div>
+      <div id="chat-panel" class="panel">
+        <ol id="messages" class="messages" aria-live="polite"></ol>
+        <form id="chat-form">
+          <input id="chat-input" maxlength="1000" placeholder="Say something…" aria-label="Message" autocomplete="off">
+          <button type="submit">Send</button>
+        </form>
+      </div>
+      <div id="queue-panel" class="panel" hidden>
+        <ol id="queue" class="queue"></ol>
+        <p id="queue-empty" class="muted">The queue is empty.</p>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

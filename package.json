@@ -1,0 +1,18 @@
+{
+  "name": "couple-room",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A two-person room to share screens, watch movies and listen to songs together",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}
