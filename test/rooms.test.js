@@ -313,3 +313,13 @@ test('read receipts only move forward and never past the last message', () => {
   assert.deepEqual(state.receipts[b.member.id], { delivered: 2, read: 1 });
   assert.equal(a.last('receipts').read, 1);
 });
+
+test('the person with a file reports its length once', () => {
+  const { a, b, act, state } = pair();
+  act(a, 'load', { item: { kind: 'file', src: 'film.mp4', fileSize: 10 } });
+  const itemId = state.state.current.id;
+  act(a, 'duration', { itemId, duration: -5 });
+  act(a, 'duration', { itemId, duration: 90 });
+  act(b, 'duration', { itemId, duration: 5 });
+  assert.equal(state.state.current.duration, 90);
+});

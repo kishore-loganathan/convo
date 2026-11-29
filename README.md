@@ -20,7 +20,7 @@ To try it alone, open the invite link in a second tab.
 | Accept or decline | The first person is let in; the next one waits until they are accepted |
 | Watch together | YouTube links and direct video links, with play, pause and seek kept in step |
 | Listen together | YouTube and direct audio links, with a shared queue |
-| Local files | Both pick the same file; nothing is uploaded |
+| Local files | One person opens a file and it is sent live to the other. Nothing is uploaded to the server |
 | Screen sharing | Sent directly between the two browsers |
 | Voice and video | Microphone and camera toggles |
 | Chat | Replies, emoji reactions, edit, delete, pin, photos, voice messages, typing and read ticks |
@@ -28,6 +28,8 @@ To try it alone, open the invite link in a second tab.
 
 ## Limits
 
+- Sending a file works from Chrome, Edge or Firefox, not iPhone or Safari. The sender must keep the page open and in front. Quality depends on their upload speed; if both have the file, **Use my copy** avoids that.
+- Browsers cannot decode every format. Dolby audio (common in `.mkv` files) plays silently. Convert it with `ffmpeg -i in.mkv -c:v copy -c:a aac -ac 2 out.mp4`.
 - Netflix, Prime Video, Hotstar and similar services are copy protected: sharing them usually shows a black picture.
 - Screen sharing needs a computer. Phone browsers can watch a shared screen but not share one.
 - Screen **sound** is most reliable in Chrome or Edge when sharing a tab with "Share tab audio" ticked.

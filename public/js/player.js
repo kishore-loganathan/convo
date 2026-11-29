@@ -100,6 +100,10 @@ async function youtubeAdapter(videoId, { onEnded, onTitle, onError }) {
 
 export function createPlayer({ send, serverNow }) {
   const video = $('video');
+  const streamVideo = $('stream-video'); // the file as sent by the other person
+  let remote = null; // their incoming tracks
+  let capture = null; // our outgoing copy of the playing file
+  let silentChecked = null;
   const seekBar = $('seek');
   let state = null;
   let adapter = null;
@@ -113,6 +117,54 @@ export function createPlayer({ send, serverNow }) {
 
   const fileKey = (name, size) => `${name}|${size}`;
   const current = () => state?.current;
+  const isAudioItem = (item) => item.kind === 'audio' || item.media === 'audio';
+  /** True when the current item is a file that only the other person has. */
+  const needsStream = () => {
+    const item = current();
+    return item?.kind === 'file' && !files.has(fileKey(item.src, item.fileSize));
+  };
+  const durationNow = () => adapter?.duration() || current()?.duration || 0;
+
+  function showStream() {
+    let tracks = [];
+    if (needsStream()) {
+      // A song must not wait for pictures that will never arrive.
+      const wanted = isAudioItem(current()) ? [remote?.movieAudio] : [remote?.movie, remote?.movieAudio];
+      tracks = wanted.filter(Boolean);
+    }
+    streamVideo.srcObject = tracks.length ? new MediaStream(tracks) : null;
+    streamVideo.volume = Number($('volume').value);
+  }
+
+  /** While watching their file: show it once it arrives, and explain until then. */
+  function followStream() {
+    if (!needsStream()) return;
+    const picture = streamVideo.videoWidth > 0;
+    const sound = streamVideo.currentTime > 0;
+    const soundOnly = isAudioItem(current());
+    const arriving = soundOnly ? sound : picture;
+    $('file-prompt').hidden = arriving;
+    $('own-copy').hidden = !arriving;
+    streamVideo.hidden = !arriving || soundOnly;
+    $('audio-art').hidden = !arriving || !soundOnly;
+    if (streamVideo.srcObject && streamVideo.paused) {
+      streamVideo.play().catch((error) => {
+        if (error.name === 'NotAllowedError') $('unblock').hidden = false;
+      });
+    }
+  }
+
+  /** Browsers cannot decode some soundtracks (Dolby in .mkv files, for example). */
+  function checkSound() {
+    const item = current();
+    if (item?.kind !== 'file' || item.id !== loadedId || silentChecked === item.id) return;
+    if (video.currentTime < 1 || video.paused || video.webkitAudioDecodedByteCount === undefined) return;
+    if (adapter && performance.now() < settleUntil) return;
+    silentChecked = item.id;
+    if (video.webkitAudioDecodedByteCount === 0) {
+      $('sound-warning').hidden = false;
+    }
+  }
 
   function showError(message) {
     $('player-error').textContent = message;
@@ -124,7 +176,7 @@ export function createPlayer({ send, serverNow }) {
   function reportEnded(itemId) {
     if (endedSent === itemId || current()?.id !== itemId || !state.playing) return;
     // A stale "ended" right after a seek backwards must not skip the item.
-    const duration = adapter?.duration() || 0;
+    const duration = durationNow();
     if (duration && expectedPosition(state, serverNow()) < duration - 3) return;
     endedSent = itemId;
     send({ type: 'ended', itemId, position: duration });
@@ -135,7 +187,11 @@ export function createPlayer({ send, serverNow }) {
     adapter?.destroy();
     adapter = null;
     loadedId = null;
-    for (const id of ['shield', 'audio-art', 'file-prompt', 'player-error', 'unblock']) {
+    capture?.getTracks().forEach((track) => track.stop());
+    capture = null;
+    streamVideo.srcObject = null;
+    streamVideo.hidden = true;
+    for (const id of ['shield', 'audio-art', 'file-prompt', 'own-copy', 'sound-warning', 'player-error', 'unblock']) {
       $(id).hidden = true;
     }
   }
@@ -143,11 +199,14 @@ export function createPlayer({ send, serverNow }) {
   async function load(item) {
     unload();
     const mine = generation;
-    const isAudio = item.kind === 'audio' || item.media === 'audio';
-    if (item.kind === 'file' && !files.has(fileKey(item.src, item.fileSize))) {
+    const isAudio = isAudioItem(item);
+    if (needsStream()) {
+      $('file-title').textContent = `Waiting for ${item.addedBy}’s ${isAudio ? 'song' : 'video'}…`;
       $('file-wanted').textContent =
-        `${item.src} (${(item.fileSize / 1048576).toFixed(1)} MB). The file stays on your device.`;
+        `It plays straight from their device, so keep their page open. ${item.src} (${(item.fileSize / 1048576).toFixed(1)} MB)`;
       $('file-prompt').hidden = false;
+      $('audio-title').textContent = item.title;
+      showStream();
       return;
     }
     loadedId = item.id;
@@ -229,7 +288,7 @@ export function createPlayer({ send, serverNow }) {
 
   function render() {
     const item = current();
-    const duration = adapter?.duration() || 0;
+    const duration = durationNow();
     const position = item ? Math.min(expectedPosition(state, serverNow()), duration || Infinity) : 0;
     $('play').disabled = !item;
     $('play').textContent = state?.playing ? '⏸' : '▶';
@@ -246,7 +305,7 @@ export function createPlayer({ send, serverNow }) {
   function togglePlay() {
     const item = current();
     if (!item) return;
-    const duration = adapter?.duration() || 0;
+    const duration = durationNow();
     let position = expectedPosition(state, serverNow());
     if (duration && position >= duration - 0.5) position = state.playing ? duration : 0;
     endedSent = null;
@@ -263,14 +322,27 @@ export function createPlayer({ send, serverNow }) {
     endedSent = null;
     if (current()) send({ type: 'seek', itemId: current().id, position: Number(seekBar.value) });
   });
-  $('volume').addEventListener('input', (e) => adapter?.volume(Number(e.target.value)));
+  $('volume').addEventListener('input', (e) => {
+    adapter?.volume(Number(e.target.value));
+    streamVideo.volume = Number(e.target.value);
+  });
+  streamVideo.addEventListener('click', togglePlay);
   $('unblock').addEventListener('click', () => {
     $('unblock').hidden = true;
     blockedSince = 0;
     adapter?.play()?.catch(() => ($('unblock').hidden = false));
+    if (streamVideo.srcObject) streamVideo.play().catch(() => ($('unblock').hidden = false));
   });
   video.addEventListener('ended', () => reportEnded(loadedId));
-  video.addEventListener('loadedmetadata', () => sync(true));
+  video.addEventListener('loadedmetadata', () => {
+    const item = current();
+    // The other person has no copy to measure, so tell them how long it is.
+    if (item?.kind === 'file' && item.id === loadedId && !item.duration && Number.isFinite(video.duration)) {
+      // Some "video" files turn out to hold only sound; only this side can tell.
+      send({ type: 'duration', itemId: item.id, duration: video.duration, soundOnly: video.videoWidth === 0 });
+    }
+    sync(true);
+  });
   video.addEventListener('error', () => {
     if (video.getAttribute('src')) {
       showError('This link or file cannot be played. Use a direct video or audio file (MP4, WebM, MP3).');
@@ -279,12 +351,32 @@ export function createPlayer({ send, serverNow }) {
 
   setInterval(() => {
     sync();
+    followStream();
+    checkSound();
     render();
   }, 500);
 
   return {
+    needsStream,
+    setRemote(tracks) {
+      remote = tracks;
+      if (needsStream()) showStream();
+    },
+    /** The playing file as live tracks, for sending to the other person. */
+    movieTracks() {
+      const item = current();
+      if (item?.kind !== 'file' || item.id !== loadedId || video.readyState < 1) return null;
+      const start = video.captureStream || video.mozCaptureStream;
+      if (!start) return { unsupported: true };
+      capture ??= start.call(video);
+      const live = (list) => list.find((track) => track.readyState === 'live') || null;
+      const movie = live(capture.getVideoTracks());
+      if (movie) movie.contentHint = 'motion';
+      return { movie, movieAudio: live(capture.getAudioTracks()) };
+    },
     apply(next) {
       const changedItem = next.current?.id !== state?.current?.id;
+      const foundSoundOnly = !changedItem && next.current?.media === 'audio' && state.current?.media !== 'audio';
       state = next;
       const item = current();
       $('empty').hidden = Boolean(item);
@@ -295,6 +387,10 @@ export function createPlayer({ send, serverNow }) {
         else unload();
       } else {
         if (item) $('audio-title').textContent = item.title;
+        if (foundSoundOnly) {
+          if (needsStream()) showStream();
+          else if (item.id === loadedId) $('audio-art').hidden = false;
+        }
         sync(true);
       }
       render();

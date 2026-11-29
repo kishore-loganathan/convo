@@ -53,6 +53,7 @@
             <p class="muted">Paste a YouTube, video or audio link below, pick a file, or share your screen.</p>
           </div>
           <video id="video" playsinline preload="auto" hidden></video>
+          <video id="stream-video" autoplay playsinline hidden></video>
           <div id="youtube-wrap" class="youtube" hidden><div id="youtube"></div></div>
           <div id="shield" class="shield" hidden></div>
           <div id="audio-art" class="audio-art" hidden>
@@ -60,10 +61,12 @@
             <h2 id="audio-title"></h2>
           </div>
           <div id="file-prompt" class="notice" hidden>
-            <h2>Choose your copy of this file</h2>
+            <h2 id="file-title">Waiting for their video…</h2>
             <p id="file-wanted" class="muted"></p>
-            <label class="button primary">Choose file<input id="match-file" type="file" accept="video/*,audio/*" hidden></label>
+            <label class="button">I have this file too<input id="match-file" type="file" accept="video/*,audio/*,.mkv" hidden></label>
           </div>
+          <label id="own-copy" class="button own-copy" for="match-file" title="Play your own copy for the best quality" hidden>Use my copy</label>
+          <p id="sound-warning" class="sound-warning" role="alert" hidden>The browser cannot play this file’s sound. Convert the audio to AAC (MP4), or share a browser tab instead.</p>
           <div id="player-error" class="notice" role="alert" hidden></div>
           <button id="unblock" class="unblock" hidden>▶ Tap to join playback</button>
         </div>
@@ -89,7 +92,7 @@
         <input id="link" placeholder="Paste a YouTube, .mp4 or .mp3 link" aria-label="Link to play" autocomplete="off">
         <button class="primary" type="submit">Play now</button>
         <button type="button" id="queue-link">Add to queue</button>
-        <label class="button" title="Both of you choose the same file; nothing is uploaded">Open file<input id="open-file" type="file" accept="video/*,audio/*" hidden></label>
+        <label class="button" title="Plays from your device and is sent live to the other person">Open file<input id="open-file" type="file" accept="video/*,audio/*,.mkv" hidden></label>
         <p id="add-error" class="error" role="alert" hidden></p>
       </form>
 

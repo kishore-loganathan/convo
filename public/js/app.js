@@ -257,6 +257,7 @@ const handlers = {
     peer.status = status;
     if (startedSharing) view = 'screen';
     refreshStage();
+    updateStreaming();
   },
   state(message) {
     if (message.action === 'load') view = 'player';
@@ -311,6 +312,7 @@ function setPeer(next) {
 let remoteTracks = null;
 function showRemote(tracks) {
   remoteTracks = tracks;
+  player.setRemote(tracks);
   const stream = (...list) => new MediaStream(list.filter(Boolean));
   $('peer-voice').srcObject = tracks ? stream(tracks.mic) : null;
   $('peer-cam').srcObject = tracks ? stream(tracks.cam) : null;
@@ -374,9 +376,34 @@ $('view-tabs').addEventListener('click', (event) => {
 function sendStatus() {
   send({
     type: 'status',
-    status: { mic: Boolean(call.local.mic), cam: Boolean(call.local.cam), screen: Boolean(call.local.screen) },
+    status: {
+      mic: Boolean(call.local.mic),
+      cam: Boolean(call.local.cam),
+      screen: Boolean(call.local.screen),
+      needsStream: (toldNeedsStream = player.needsStream()),
+    },
   });
 }
+
+// ---------- Sending an opened file to the other person ----------
+
+let toldNeedsStream = false;
+let warnedCannotStream = null;
+
+function updateStreaming() {
+  if (!inRoom) return;
+  if (player.needsStream() !== toldNeedsStream) sendStatus();
+  const tracks = peer?.status.needsStream ? player.movieTracks() : null;
+  if (tracks?.unsupported && warnedCannotStream !== peer.id) {
+    warnedCannotStream = peer.id;
+    banner(`This browser cannot send the file to ${peer.name}. Use Chrome or Edge, or ask them to choose their own copy.`);
+  }
+  for (const slot of ['movie', 'movieAudio']) {
+    const track = tracks?.[slot] || null;
+    if (call.local[slot] !== track) call.setTrack(slot, track);
+  }
+}
+setInterval(updateStreaming, 500);
 
 function refreshMediaButtons() {
   const set = (id, on, onText, offText) => {
@@ -495,7 +522,7 @@ $('match-file').addEventListener('change', (event) => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
-  addError(player.matchFile(file) ? '' : 'That is a different file: the size does not match your partner’s.');
+  addError(player.matchFile(file) ? '' : 'That is a different file: the size does not match theirs.');
 });
 
 function applyState(state) {
