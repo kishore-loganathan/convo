@@ -21,7 +21,7 @@ const HEADERS = {
     "default-src 'self'",
     "script-src 'self' https://www.youtube.com",
     'frame-src https://www.youtube.com https://www.youtube-nocookie.com',
-    'media-src * blob:',
+    'media-src * blob: data:',
     "img-src 'self' data: https://i.ytimg.com",
     "connect-src 'self' ws: wss:",
     "frame-ancestors 'none'",
@@ -77,7 +77,7 @@ export function createApp({
   const wss = new WebSocketServer({
     server,
     path: '/ws',
-    maxPayload: 128 * 1024,
+    maxPayload: 600 * 1024,
     // Browsers always send Origin; reject other sites opening sockets here.
     verifyClient: ({ origin, req }) => {
       if (!origin || allowedOrigins.includes(origin)) return true;

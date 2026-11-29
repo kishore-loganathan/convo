@@ -1,6 +1,7 @@
 import { ROOM_CODE, newRoomCode, parseLink } from './shared.js';
 import { createPlayer } from './player.js';
 import { createCall } from './call.js';
+import { createChat } from './chat.js';
 import { SERVER_URL } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,7 @@ let pingTimer;
 let view = 'player';
 let inRoom = false; // false while connecting or waiting to be accepted
 let requests = []; // people asking to join
+let unread = 0;
 
 const serverNow = () => Date.now() + clockOffset;
 const send = (message) => {
@@ -29,6 +31,16 @@ const send = (message) => {
 };
 
 const player = createPlayer({ send, serverNow });
+const chat = createChat({
+  serverNow,
+  send,
+  isOpen: () => socket?.readyState === WebSocket.OPEN,
+  notify: (text) => banner(text),
+  onUnread: (count) => {
+    unread = count;
+    updateTitle();
+  },
+});
 const call = createCall({
   sendSignal: (data) => send({ type: 'signal', data }),
   onRemote: showRemote,
@@ -100,7 +112,7 @@ function enter(code) {
   $('room-code').textContent = code;
   $('my-name').textContent = `${myName} (you)`;
   $('my-avatar').textContent = initial(myName);
-  $('messages').replaceChildren();
+  chat.clear();
   setPeer(null);
   showWaiting('Connecting… a sleeping server can take about a minute to wake.');
   connect();
@@ -127,6 +139,7 @@ function clearRoom() {
   }
   call.stop();
   player.stop();
+  chat.reset();
   refreshMediaButtons();
   banner('');
   setRequests([]);
@@ -145,7 +158,13 @@ function setRequests(next) {
   const [first] = requests;
   $('request').hidden = !first;
   $('request-text').textContent = first ? `${first.name} wants to join your room.` : '';
-  document.title = first ? `🔔 ${first.name} wants to join` : 'Convo — watch and listen together';
+  updateTitle();
+}
+
+function updateTitle() {
+  const [first] = requests;
+  if (first) document.title = `🔔 ${first.name} wants to join`;
+  else document.title = unread ? `(${unread}) Convo` : 'Convo — watch and listen together';
 }
 
 function answer(accept) {
@@ -215,19 +234,19 @@ const handlers = {
     call.configure(message.iceServers);
     call.wait();
     setPeer(message.peer);
-    $('messages').replaceChildren();
-    message.chat.forEach(addMessage);
+    chat.load(message);
     applyState(message.state);
     sendStatus();
   },
   'peer-joined'({ peer: joined }) {
     setPeer(joined);
-    systemMessage(`${joined.name} joined`);
+    chat.system(`${joined.name} joined`);
     call.start();
     sendStatus();
   },
   'peer-left'() {
-    if (peer) systemMessage(`${peer.name} left`);
+    if (peer) chat.system(`${peer.name} left`);
+    chat.setTyping({ state: null });
     setPeer(null);
     call.stop();
   },
@@ -244,11 +263,16 @@ const handlers = {
     applyState(message.state);
     const verbs = { load: 'changed what’s playing', play: 'pressed play', pause: 'paused', seek: 'skipped', 'queue-add': 'added to the queue' };
     if (peer && message.by === peer.name && verbs[message.action]) {
-      systemMessage(`${message.by} ${verbs[message.action]}`);
+      chat.system(`${message.by} ${verbs[message.action]}`);
     }
     refreshStage();
   },
-  chat: ({ message }) => addMessage(message),
+  chat: ({ message }) => chat.add(message),
+  'chat-update': ({ id, changes }) => chat.update(id, changes),
+  pinned: ({ id }) => chat.setPinned(id),
+  receipts: (message) => chat.setReceipt(message),
+  typing: (message) => chat.setTyping(message),
+  notice: ({ message }) => banner(message),
   reaction: ({ emoji }) => floatEmoji(emoji),
   pong({ t, serverTime }) {
     const roundTrip = Date.now() - t;
@@ -507,41 +531,7 @@ $('fullscreen').addEventListener('click', () => {
   else $(view === 'screen' ? 'screen-video' : 'video').webkitEnterFullscreen?.();
 });
 
-// ---------- Chat and reactions ----------
-
-function appendMessage(row) {
-  const list = $('messages');
-  list.append(row);
-  while (list.children.length > 200) list.firstChild.remove();
-  list.scrollTop = list.scrollHeight;
-}
-
-function addMessage({ from, name, text }) {
-  const row = document.createElement('li');
-  if (from === clientId) row.className = 'mine';
-  else {
-    const who = document.createElement('b');
-    who.textContent = name;
-    row.append(who);
-  }
-  row.append(text);
-  appendMessage(row);
-}
-
-function systemMessage(text) {
-  const row = document.createElement('li');
-  row.className = 'system';
-  row.textContent = text;
-  appendMessage(row);
-}
-
-$('chat-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const text = $('chat-input').value.trim();
-  if (!text || socket?.readyState !== WebSocket.OPEN) return;
-  send({ type: 'chat', text });
-  $('chat-input').value = '';
-});
+// ---------- Side panel and reactions ----------
 
 document.querySelector('.side-tabs').addEventListener('click', (event) => {
   const panel = event.target.closest('button')?.dataset.panel;

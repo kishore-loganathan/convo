@@ -117,14 +117,34 @@
       <audio id="peer-voice" autoplay></audio>
 
       <div class="side-tabs">
-        <button data-panel="chat" aria-pressed="true">Chat</button>
+        <button data-panel="chat" aria-pressed="true">Chat <span id="unread" class="badge" hidden></span></button>
         <button data-panel="queue" aria-pressed="false">Queue <span id="queue-count"></span></button>
       </div>
       <div id="chat-panel" class="panel">
-        <ol id="messages" class="messages" aria-live="polite"></ol>
+        <div id="pinned" class="pinned" hidden>
+          <button id="pinned-jump" type="button">📌 <span id="pinned-text"></span></button>
+          <button id="pinned-remove" type="button" aria-label="Unpin">✕</button>
+        </div>
+        <div class="thread">
+          <ol id="messages" class="messages" aria-live="polite"></ol>
+          <button id="to-bottom" class="to-bottom" type="button" aria-label="Go to latest message" hidden>↓ <span id="below-count"></span></button>
+        </div>
+        <p id="typing" class="typing" role="status"></p>
+        <div id="composing" class="composing" hidden>
+          <div><b id="composing-title"></b><span id="composing-text"></span></div>
+          <button id="composing-cancel" type="button" aria-label="Cancel">✕</button>
+        </div>
+        <div id="recorder" class="recorder" hidden>
+          <span class="dot"></span><span id="record-time">0:00</span>
+          <button id="record-cancel" type="button">Cancel</button>
+          <button id="record-send" class="primary" type="button">Send</button>
+        </div>
         <form id="chat-form">
-          <input id="chat-input" maxlength="1000" placeholder="Say something…" aria-label="Message" autocomplete="off">
-          <button type="submit">Send</button>
+          <button id="emoji-button" type="button" aria-label="Emoji" title="Emoji">😊</button>
+          <label class="button" title="Send a photo">📎<input id="photo" type="file" accept="image/*" aria-label="Send a photo" hidden></label>
+          <textarea id="chat-input" rows="1" maxlength="4000" placeholder="Message" aria-label="Message"></textarea>
+          <button id="chat-send" class="primary" type="submit" aria-label="Send">➤</button>
+          <button id="record" type="button" aria-label="Record a voice message" title="Voice message">🎤</button>
         </form>
       </div>
       <div id="queue-panel" class="panel" hidden>
@@ -141,6 +161,10 @@
       <button id="decline">Decline</button>
     </div>
   </div>
+
+  <div id="menu" class="menu" hidden></div>
+  <div id="emoji-picker" class="menu emoji-grid" hidden></div>
+  <dialog id="lightbox"><img id="lightbox-image" alt="Shared photo"><form method="dialog"><button>Close</button></form></dialog>
 
   <script type="module" src="/js/app.js"></script>
 </body>

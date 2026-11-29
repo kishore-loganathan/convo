@@ -23,13 +23,15 @@ To try it alone, open the invite link in a second tab.
 | Local files | Both pick the same file; nothing is uploaded |
 | Screen sharing | Sent directly between the two browsers |
 | Voice and video | Microphone and camera toggles |
-| Chat and reactions | Last 100 messages kept while the room exists |
+| Chat | Replies, emoji reactions, edit, delete, pin, photos, voice messages, typing and read ticks |
+| Reactions | Emoji that float over the movie |
 
 ## Limits
 
 - Netflix, Prime Video, Hotstar and similar services are copy protected: sharing them usually shows a black picture.
 - Screen sharing needs a computer. Phone browsers can watch a shared screen but not share one.
 - Screen **sound** is most reliable in Chrome or Edge when sharing a tab with "Share tab audio" ticked.
+- The last 200 messages are kept. Older photos and voice messages are dropped to save memory.
 - Rooms live in memory. Restarting the server clears them, and empty rooms expire after 6 hours. Run one server instance only.
 - The first person into an empty room needs no approval. A newcomer to an empty room starts fresh, without the earlier chat or queue.
 - Someone already accepted can refresh or reconnect without asking again. Pressing **Leave** ends that.
@@ -91,6 +93,8 @@ These credentials are sent to everyone who joins a room, so use ones dedicated t
 ```
 server.js           HTTP files and WebSocket
 lib/rooms.js        room state and message protocol
+lib/chat.js         chat messages
+public/js/chat.js   chat window
 public/js/app.js    page, connection, chat, devices
 public/js/player.js synced playback
 public/js/call.js   WebRTC call and screen share

@@ -14,7 +14,7 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src * blob:; img-src 'self' data: https://i.ytimg.com; connect-src 'self' wss:; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src * blob: data:; img-src 'self' data: https://i.ytimg.com; connect-src 'self' wss:; frame-ancestors 'none'"
         }
       ]
     }
