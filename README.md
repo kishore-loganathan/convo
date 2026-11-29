@@ -17,6 +17,7 @@ To try it alone, open the invite link in a second tab.
 | Feature | How |
 | --- | --- |
 | Private room | 8-character code or invite link, two people at most |
+| Accept or decline | The first person is let in; the next one waits until they are accepted |
 | Watch together | YouTube links and direct video links, with play, pause and seek kept in step |
 | Listen together | YouTube and direct audio links, with a shared queue |
 | Local files | Both pick the same file; nothing is uploaded |
@@ -30,7 +31,8 @@ To try it alone, open the invite link in a second tab.
 - Screen sharing needs a computer. Phone browsers can watch a shared screen but not share one.
 - Screen **sound** is most reliable in Chrome or Edge when sharing a tab with "Share tab audio" ticked.
 - Rooms live in memory. Restarting the server clears them, and empty rooms expire after 6 hours. Run one server instance only.
-- Anyone who has the room code can take a free seat, so share it only with your partner.
+- The first person into an empty room needs no approval. A newcomer to an empty room starts fresh, without the earlier chat or queue.
+- Someone already accepted can refresh or reconnect without asking again. Pressing **Leave** ends that.
 
 ## Put it online
 

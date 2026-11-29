@@ -22,6 +22,10 @@
         <button id="join-button" class="primary" type="submit">Create room</button>
         <p id="lobby-error" class="error" role="alert" hidden></p>
       </form>
+      <div id="waiting" class="waiting" hidden>
+        <p id="waiting-text" role="status"></p>
+        <button id="cancel-wait">Cancel</button>
+      </div>
     </div>
   </main>
 
@@ -128,6 +132,14 @@
         <p id="queue-empty" class="muted">The queue is empty.</p>
       </div>
     </aside>
+  </div>
+
+  <div id="request" class="request" role="alertdialog" aria-labelledby="request-text" hidden>
+    <p id="request-text"></p>
+    <div>
+      <button id="accept" class="primary">Accept</button>
+      <button id="decline">Decline</button>
+    </div>
   </div>
 
   <script type="module" src="/js/app.js"></script>

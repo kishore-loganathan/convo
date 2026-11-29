@@ -37,6 +37,12 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); }
 #join-form { display: grid; gap: 8px; margin-top: 18px; }
 #join-form button { margin-top: 10px; padding: 11px; }
 
+.waiting { display: grid; gap: 8px; margin-top: 18px; text-align: center; }
+.request { position: fixed; z-index: 20; top: 16px; left: 50%; transform: translateX(-50%); width: min(380px, calc(100% - 32px)); background: var(--panel); border: 2px solid var(--accent); border-radius: var(--radius); padding: 16px; text-align: center; overflow-wrap: anywhere; }
+.request p { margin: 0 0 12px; font-size: 17px; }
+.request div { display: flex; gap: 10px; }
+.request button { flex: 1; }
+
 .room { height: 100dvh; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) 340px; }
 header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .brand { color: var(--accent); }

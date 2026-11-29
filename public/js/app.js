@@ -20,6 +20,8 @@ let retryDelay = 1000;
 let retryTimer;
 let pingTimer;
 let view = 'player';
+let inRoom = false; // false while connecting or waiting to be accepted
+let requests = []; // people asking to join
 
 const serverNow = () => Date.now() + clockOffset;
 const send = (message) => {
@@ -51,9 +53,27 @@ function lobbyError(message) {
 }
 
 function showLobby(message = '') {
+  inRoom = false;
   $('room').hidden = true;
   $('lobby').hidden = false;
+  $('join-form').hidden = false;
+  $('waiting').hidden = true;
   lobbyError(message);
+}
+
+function showWaiting(message) {
+  inRoom = false;
+  $('room').hidden = true;
+  $('lobby').hidden = false;
+  $('join-form').hidden = true;
+  $('waiting').hidden = false;
+  $('waiting-text').textContent = message;
+}
+
+function showRoom() {
+  inRoom = true;
+  $('lobby').hidden = true;
+  $('room').hidden = false;
 }
 
 $('name').value = localStorage.getItem('name') || '';
@@ -77,14 +97,12 @@ $('join-form').addEventListener('submit', (event) => {
 function enter(code) {
   room = code;
   history.replaceState(null, '', `/r/${code}`);
-  $('lobby').hidden = true;
-  $('room').hidden = false;
   $('room-code').textContent = code;
   $('my-name').textContent = `${myName} (you)`;
   $('my-avatar').textContent = initial(myName);
   $('messages').replaceChildren();
   setPeer(null);
-  banner('Connecting… a sleeping server can take about a minute to wake.');
+  showWaiting('Connecting… a sleeping server can take about a minute to wake.');
   connect();
 }
 
@@ -94,6 +112,15 @@ function exit(message) {
   clearInterval(pingTimer);
   socket?.close();
   socket = null;
+  clearRoom();
+  history.replaceState(null, '', '/');
+  $('code').value = '';
+  labelJoin();
+  showLobby(message);
+}
+
+/** Turns devices off and drops the call, playback and any pending requests. */
+function clearRoom() {
   for (const slot of Object.keys(call.local)) {
     call.local[slot]?.stop();
     call.setTrack(slot, null);
@@ -102,13 +129,33 @@ function exit(message) {
   player.stop();
   refreshMediaButtons();
   banner('');
-  history.replaceState(null, '', '/');
-  $('code').value = '';
-  labelJoin();
-  showLobby(message);
+  setRequests([]);
 }
 
-$('leave').addEventListener('click', () => exit(''));
+$('leave').addEventListener('click', () => {
+  send({ type: 'leave' });
+  exit('');
+});
+$('cancel-wait').addEventListener('click', () => exit(''));
+
+// ---------- Requests to join ----------
+
+function setRequests(next) {
+  requests = next;
+  const [first] = requests;
+  $('request').hidden = !first;
+  $('request-text').textContent = first ? `${first.name} wants to join your room.` : '';
+  document.title = first ? `🔔 ${first.name} wants to join` : 'Convo — watch and listen together';
+}
+
+function answer(accept) {
+  const [first, ...rest] = requests;
+  if (!first || socket?.readyState !== WebSocket.OPEN) return;
+  send({ type: 'answer', id: first.id, accept });
+  setRequests(rest);
+}
+$('accept').addEventListener('click', () => answer(true));
+$('decline').addEventListener('click', () => answer(false));
 
 // ---------- Connection ----------
 
@@ -124,7 +171,9 @@ function connect() {
   ws.onclose = () => {
     if (socket !== ws || !room) return;
     clearInterval(pingTimer);
-    banner('Connection lost. Reconnecting…');
+    setRequests([]); // the server sends them again once we are back
+    if (inRoom) banner('Connection lost. Reconnecting…');
+    else showWaiting('Connection lost. Reconnecting…');
     retryTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 10000);
   };
@@ -135,9 +184,24 @@ function ping() {
 }
 
 const handlers = {
+  waiting({ answerable }) {
+    retryDelay = 1000;
+    if (inRoom) clearRoom();
+    showWaiting(answerable
+      ? 'Waiting for them to accept you…'
+      : 'Nobody is in the room to accept you right now. Keep this open, or cancel and try again.');
+  },
+  'join-request'({ id, name }) {
+    setRequests([...requests.filter((r) => r.id !== id), { id, name }]);
+  },
+  'join-cancelled'({ id }) {
+    setRequests(requests.filter((r) => r.id !== id));
+  },
   joined(message) {
     retryDelay = 1000;
+    showRoom();
     banner('');
+    setRequests([]);
     clockOffset = message.serverTime - Date.now();
     bestRoundTrip = Infinity;
     clearInterval(pingTimer);

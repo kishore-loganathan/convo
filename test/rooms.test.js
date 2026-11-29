@@ -11,7 +11,14 @@ function setup() {
     const member = hub.join({ room, name: id, clientId: id }, (m) => inbox.push(structuredClone(m)));
     return { member, inbox, last: (type) => inbox.findLast((m) => m.type === type) };
   };
-  return { hub, clock, join };
+  /** Joins, and has whoever is already inside accept. */
+  const admit = (id, room = 'abcd2345') => {
+    const joined = join(id, room);
+    const [host] = joined.member?.room.members.values() ?? [];
+    if (joined.member?.pending) hub.handle(host, { type: 'answer', id, accept: true });
+    return joined;
+  };
+  return { hub, clock, join, admit };
 }
 const link = { kind: 'video', src: 'https://example.com/a.mp4' };
 
@@ -32,21 +39,104 @@ test('links are recognised', () => {
   assert.match(newRoomCode(), ROOM_CODE);
 });
 
-test('a room holds two people', () => {
-  const { join } = setup();
+test('the second person waits to be accepted', () => {
+  const { hub, join } = setup();
   const a = join('a');
+  hub.handle(a.member, { type: 'chat', text: 'private' });
   const b = join('b');
+  assert.equal(b.last('joined'), undefined);
+  assert.equal(b.last('waiting').answerable, true);
+  assert.equal(a.last('join-request').name, 'b');
+  // While waiting they can neither act nor accept themselves.
+  hub.handle(b.member, { type: 'chat', text: 'let me in' });
+  hub.handle(b.member, { type: 'answer', id: 'b', accept: true });
+  assert.equal(a.member.room.chat.length, 1);
+  assert.equal(b.last('joined'), undefined);
+  hub.handle(a.member, { type: 'answer', id: 'b', accept: true });
   assert.equal(b.last('joined').peer.name, 'a');
   assert.equal(a.last('peer-joined').peer.name, 'b');
+});
+
+test('declining turns them away for a while', () => {
+  const { hub, clock, join } = setup();
+  const a = join('a');
+  const b = join('b');
+  hub.handle(a.member, { type: 'answer', id: 'b', accept: false });
+  assert.equal(b.last('error').code, 'declined');
+  assert.equal(b.last('joined'), undefined);
+  assert.equal(join('b').last('error').code, 'declined');
+  clock.t += 31_000;
+  assert.ok(join('b').last('waiting'));
+});
+
+test('a room holds two people', () => {
+  const { join, admit } = setup();
+  admit('a');
+  admit('b');
   const c = join('c');
   assert.equal(c.member, null);
   assert.equal(c.last('error').code, 'room-full');
 });
 
-test('reconnecting keeps your seat, and the old socket closing does not remove you', () => {
+test('others waiting are turned away once the seat is taken', () => {
   const { hub, join } = setup();
-  const first = join('a');
+  const a = join('a');
+  join('b');
+  const c = join('c');
+  hub.handle(a.member, { type: 'answer', id: 'b', accept: true });
+  assert.equal(c.last('error').code, 'room-full');
+  assert.equal(a.last('join-cancelled').id, 'c');
+});
+
+test('cancelling a request withdraws it', () => {
+  const { hub, join } = setup();
+  const a = join('a');
   const b = join('b');
+  hub.leave(b.member);
+  assert.equal(a.last('join-cancelled').id, 'b');
+  assert.equal(a.member.room.waiting.size, 0);
+});
+
+test('accepted people come back without asking, unless they chose to leave', () => {
+  const { hub, join, admit } = setup();
+  const a = join('a');
+  const b = admit('b');
+  hub.leave(b.member); // lost connection
+  const back = join('b');
+  assert.ok(back.last('joined'));
+  hub.handle(back.member, { type: 'leave' });
+  hub.leave(back.member);
+  assert.ok(join('b').last('waiting'));
+  assert.equal(a.last('join-request').id, 'b');
+});
+
+test('a returning member sees who is waiting; nobody gets in unanswered', () => {
+  const { hub, join } = setup();
+  const a = join('a');
+  const b = join('b');
+  hub.leave(a.member);
+  assert.equal(b.last('waiting').answerable, false);
+  const again = join('a');
+  assert.equal(again.last('join-request').id, 'b');
+  assert.equal(b.last('joined'), undefined);
+});
+
+test('a stranger entering an empty room sees nothing from before', () => {
+  const { hub, join } = setup();
+  const a = join('a');
+  hub.handle(a.member, { type: 'chat', text: 'private' });
+  hub.handle(a.member, { type: 'load', item: link });
+  hub.leave(a.member);
+  const c = join('c');
+  assert.deepEqual(c.last('joined').chat, []);
+  assert.equal(c.last('joined').state.current, null);
+  assert.ok(join('a').last('waiting'));
+});
+
+test('reconnecting keeps your seat, and the old socket closing does not remove you', () => {
+  const { hub, join, admit } = setup();
+  const first = join('a');
+  const b = admit('b');
   const again = join('a');
   assert.ok(again.member);
   assert.equal(first.last('error').code, 'replaced');
@@ -56,9 +146,9 @@ test('reconnecting keeps your seat, and the old socket closing does not remove y
 });
 
 test('playback is shared and follows the clock', () => {
-  const { hub, clock, join } = setup();
+  const { hub, clock, join, admit } = setup();
   const a = join('a');
-  const b = join('b');
+  const b = admit('b');
   hub.handle(a.member, { type: 'load', item: link });
   const { current } = b.last('state').state;
   clock.t += 10_000;
@@ -83,9 +173,9 @@ test('stale and invalid requests are ignored', () => {
 });
 
 test('the queue advances once even if both report the end', () => {
-  const { hub, join } = setup();
+  const { hub, join, admit } = setup();
   const a = join('a');
-  const b = join('b');
+  const b = admit('b');
   for (const n of [1, 2, 3]) {
     hub.handle(a.member, { type: 'queue-add', item: { src: `https://x.test/${n}.mp3` } });
   }

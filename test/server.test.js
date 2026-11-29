@@ -44,6 +44,8 @@ test('two people can signal and chat', async (t) => {
   const a = await connect(host, 'a');
   await a.waitFor('joined');
   const b = await connect(host, 'b');
+  await b.waitFor('waiting');
+  a.send({ type: 'answer', id: (await a.waitFor('join-request')).id, accept: true });
   await b.waitFor('joined');
   await a.waitFor('peer-joined');
   a.send({ type: 'signal', data: { hello: 1 } });
