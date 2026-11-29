@@ -1,7 +1,7 @@
 # Render Blueprint for the room server.
 services:
   - type: web
-    name: couple-room
+    name: convo
     runtime: node
     plan: free
     region: singapore
@@ -14,4 +14,4 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: ALLOWED_ORIGINS
-        value: https://couple-room-sable.vercel.app
+        value: https://convo-room.vercel.app

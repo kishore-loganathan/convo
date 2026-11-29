@@ -1,4 +1,4 @@
-# Couple Room
+# Convo
 
 A private room for two people to watch movies, listen to songs and share their screens.
 
@@ -39,7 +39,7 @@ To try it alone, open the invite link in a second tab.
 Vercel serves the static page; Render runs the long-lived WebSocket server.
 
 1. Render: **New > Blueprint**, pick this repository. [render.yaml](render.yaml) sets everything up.
-2. Copy the service address, for example `https://couple-room-xxxx.onrender.com`.
+2. Copy the service address, for example `https://convo-xxxx.onrender.com`.
 3. Point the website at it and redeploy:
 
    ```bash
@@ -63,8 +63,8 @@ room.example.com {
 ```
 
 ```bash
-docker build -t couple-room .
-docker run -d --restart unless-stopped -p 127.0.0.1:3000:3000 couple-room
+docker build -t convo .
+docker run -d --restart unless-stopped -p 127.0.0.1:3000:3000 convo
 ```
 
 ### TURN server

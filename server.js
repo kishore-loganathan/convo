@@ -137,5 +137,5 @@ export function createApp({
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const port = Number(process.env.PORT) || 3000;
-  createApp().server.listen(port, () => console.log(`Couple Room on http://localhost:${port}`));
+  createApp().server.listen(port, () => console.log(`Convo on http://localhost:${port}`));
 }
