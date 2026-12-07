@@ -166,6 +166,54 @@ export function createPlayer({ send, serverNow }) {
     send({ type: 'duration', itemId: item.id, duration: video.duration, soundOnly: video.videoWidth === 0 });
   }
 
+  function trackName(track, i) {
+    let language = '';
+    try {
+      if (track.language && track.language !== 'und') {
+        language = new Intl.DisplayNames(['en'], { type: 'language' }).of(track.language);
+      }
+    } catch {
+      language = track.language;
+    }
+    // "SoundHandler" is a placeholder that many MP4 files carry.
+    const label = /handler/i.test(track.label) ? '' : track.label;
+    return [language, label].filter(Boolean).join(' · ') || `Audio ${i + 1}`;
+  }
+
+  /**
+   * Choosing the audio language of a file or link. Safari offers this; Chrome and
+   * Edge only with an experimental setting, so otherwise explain how.
+   */
+  function refreshAudioChoice() {
+    const item = current();
+    const ours = Boolean(item) && item.kind !== 'youtube' && item.id === loadedId && video.readyState >= 1;
+    const tracks = ours ? video.audioTracks : undefined;
+    const select = $('audio-track');
+    select.hidden = !(tracks?.length > 1);
+    $('audio-help').hidden = !(ours && !tracks && item.kind === 'file');
+    if (select.hidden) return select.replaceChildren();
+    const labels = Array.from(tracks, trackName);
+    if (labels.join() !== Array.from(select.options, (o) => o.text).join()) {
+      select.replaceChildren(...labels.map((label, i) => new Option(label, i)));
+    }
+    const enabled = Array.from(tracks).findIndex((t) => t.enabled);
+    if (enabled >= 0 && document.activeElement !== select) select.value = String(enabled);
+  }
+
+  $('audio-track').addEventListener('change', (event) => {
+    const chosen = Number(event.target.value);
+    Array.from(video.audioTracks || []).forEach((track, i) => (track.enabled = i === chosen));
+    event.target.blur();
+  });
+  $('audio-help').addEventListener('click', () => {
+    alert(
+      'This browser does not let websites switch audio tracks.\n\n' +
+        'Chrome or Edge on a computer: open chrome://flags/#enable-experimental-web-platform-features, ' +
+        'set it to Enabled, relaunch, then open the file again.\n\n' +
+        'Or open the file in Safari.',
+    );
+  });
+
   /** Browsers cannot decode some soundtracks (Dolby in .mkv files, for example). */
   function checkSound() {
     const item = current();
@@ -360,6 +408,7 @@ export function createPlayer({ send, serverNow }) {
   setInterval(() => {
     sync();
     followStream();
+    refreshAudioChoice();
     reportDuration();
     checkSound();
     render();

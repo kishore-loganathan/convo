@@ -1,4 +1,4 @@
-import { APP_VERSION, ROOM_CODE, newRoomCode, parseLink } from './shared.js';
+import { APP_VERSION, ROOM_CODE, codeFromHash, newRoomCode, parseLink } from './shared.js';
 import { createPlayer } from './player.js';
 import { createCall } from './call.js';
 import { createChat } from './chat.js';
@@ -25,6 +25,8 @@ let inRoom = false; // false while connecting or waiting to be accepted
 let requests = []; // people asking to join
 let unread = 0;
 let linkState = 'new'; // the direct connection between the two devices
+let amOwner = false;
+let reloading = false;
 
 const serverNow = () => Date.now() + clockOffset;
 const send = (message) => {
@@ -53,11 +55,53 @@ const call = createCall({
   },
 });
 
+// ---------- Rooms you own ----------
+
+/** Rooms created in this browser, newest first. The key is what proves ownership. */
+function ownedRooms() {
+  try {
+    return JSON.parse(localStorage.getItem('ownedRooms')) || [];
+  } catch {
+    return [];
+  }
+}
+const ownerKeyFor = (code) => ownedRooms().find((r) => r.code === code)?.key;
+
+async function createRoom() {
+  // Hashing needs https or localhost; without it, make a room with no owner.
+  if (!crypto.subtle) return newRoomCode();
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  const code = codeFromHash(new Uint8Array(hash));
+  localStorage.setItem('ownedRooms', JSON.stringify([{ code, key, at: Date.now() }, ...ownedRooms()].slice(0, 20)));
+  return code;
+}
+
+function showMyRooms() {
+  const list = ownedRooms();
+  $('my-rooms').hidden = !list.length;
+  $('my-rooms-list').replaceChildren(
+    ...list.map(({ code, at }) => {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = `${code} · created ${new Date(at).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+      open.onclick = () => {
+        $('code').value = code;
+        labelJoin();
+        $('join-form').requestSubmit();
+      };
+      const row = document.createElement('li');
+      row.append(open);
+      return row;
+    }),
+  );
+}
+
 // ---------- Lobby ----------
 
 function codeFrom(input) {
   const value = input.trim();
-  const fromLink = value.match(/\/r\/([a-z0-9]{8})\/?(?:[?#].*)?$/i)?.[1];
+  const fromLink = value.match(/\/r\/([a-z0-9]{12}|[a-z0-9]{8})\/?(?:[?#].*)?$/i)?.[1];
   return (fromLink || value).toLowerCase();
 }
 
@@ -72,6 +116,7 @@ function showLobby(message = '') {
   $('lobby').hidden = false;
   $('join-form').hidden = false;
   $('waiting').hidden = true;
+  showMyRooms();
   lobbyError(message);
 }
 
@@ -80,6 +125,7 @@ function showWaiting(message) {
   $('room').hidden = true;
   $('lobby').hidden = false;
   $('join-form').hidden = true;
+  $('my-rooms').hidden = true;
   $('waiting').hidden = false;
   $('waiting-text').textContent = message;
 }
@@ -91,18 +137,20 @@ function showRoom() {
 }
 
 $('name').value = localStorage.getItem('name') || '';
-$('code').value = location.pathname.match(/^\/r\/([a-z0-9]{8})/)?.[1] || '';
+$('code').value = location.pathname.match(/^\/r\/([a-z0-9]{12}|[a-z0-9]{8})\/?$/)?.[1] || '';
 const labelJoin = () => ($('join-button').textContent = $('code').value.trim() ? 'Join room' : 'Create room');
 $('code').addEventListener('input', labelJoin);
 labelJoin();
+showMyRooms();
 
-$('join-form').addEventListener('submit', (event) => {
+$('join-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   myName = $('name').value.trim();
-  const code = $('code').value.trim() ? codeFrom($('code').value) : newRoomCode();
+  const typed = $('code').value.trim();
   if (!myName) return lobbyError('Enter your name.');
-  if (!ROOM_CODE.test(code)) return lobbyError('A room code is 8 letters and numbers.');
+  if (typed && !ROOM_CODE.test(codeFrom(typed))) return lobbyError('That room code or link is not complete.');
   if (SERVER_URL === null) return lobbyError('Rooms are not available yet: the room server is not connected.');
+  const code = typed ? codeFrom(typed) : await createRoom();
   localStorage.setItem('name', myName);
   lobbyError('');
   enter(code);
@@ -127,6 +175,7 @@ function exit(message) {
   socket?.close();
   socket = null;
   clearRoom();
+  $('leave-dialog').close();
   history.replaceState(null, '', '/');
   $('code').value = '';
   labelJoin();
@@ -148,8 +197,27 @@ function clearRoom() {
 }
 
 $('leave').addEventListener('click', () => {
+  const parts = [
+    amOwner
+      ? 'This is your room. You can come back any time from “Your rooms”.'
+      : 'To come back you will need to be accepted again.',
+  ];
+  if (call.local.movie || call.local.movieAudio) parts.push('The video you are sending will stop for them.');
+  if (call.local.screen) parts.push('Your screen sharing will stop.');
+  $('leave-text').textContent = parts.join(' ');
+  $('leave-dialog').returnValue = '';
+  $('leave-dialog').showModal();
+});
+$('leave-dialog').addEventListener('close', () => {
+  if ($('leave-dialog').returnValue !== 'leave') return;
   send({ type: 'leave' });
   exit('');
+});
+// Closing, refreshing or going back asks first.
+addEventListener('beforeunload', (event) => {
+  if (!inRoom || reloading) return;
+  event.preventDefault();
+  event.returnValue = '';
 });
 $('cancel-wait').addEventListener('click', () => exit(''));
 
@@ -185,7 +253,7 @@ function connect() {
   address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(address);
   socket = ws;
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room, name: myName, clientId }));
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room, name: myName, clientId, ownerKey: ownerKeyFor(room) }));
   ws.onmessage = (event) => {
     if (socket === ws) receive(JSON.parse(event.data));
   };
@@ -210,7 +278,7 @@ const handlers = {
     if (inRoom) clearRoom();
     showWaiting(answerable
       ? 'Waiting for them to accept you…'
-      : 'Nobody is in the room to accept you right now. Keep this open, or cancel and try again.');
+      : 'The person who can accept you is not in the room right now. Keep this open, or try again later.');
   },
   'join-request'({ id, name }) {
     setRequests([...requests.filter((r) => r.id !== id), { id, name }]);
@@ -222,6 +290,7 @@ const handlers = {
     // Only when the server is newer: during a deploy the page can briefly be ahead.
     if (message.version > APP_VERSION) return reloadOnce(message.version);
     retryDelay = 1000;
+    amOwner = message.owner;
     showRoom();
     banner('');
     setRequests([]);
@@ -298,6 +367,7 @@ function reloadOnce(version) {
   const key = `reloaded-for-${version}`;
   if (!sessionStorage.getItem(key)) {
     sessionStorage.setItem(key, '1');
+    reloading = true;
     return location.reload();
   }
   exit('This page is out of date. Close the tab and open the link again.');

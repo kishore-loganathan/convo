@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHub, publicId } from '../lib/rooms.js';
+import { createHub, ownedCode, publicId } from '../lib/rooms.js';
 import { expectedPosition, newRoomCode, parseLink, ROOM_CODE } from '../public/js/shared.js';
 
 function setup() {
@@ -330,4 +330,60 @@ test('the person with a file reports its length once', () => {
   act(a, 'duration', { itemId, duration: 90 });
   act(b, 'duration', { itemId, duration: 5 });
   assert.equal(state.state.current.duration, 90);
+});
+
+function owned() {
+  const room = setup();
+  const code = ownedCode('owner-key');
+  const enter = (id, extra) => {
+    const inbox = [];
+    const member = room.hub.join({ room: code, name: id, clientId: id, ...extra }, (m) => inbox.push(structuredClone(m)));
+    return { member, inbox, last: (type) => inbox.findLast((m) => m.type === type) };
+  };
+  const owner = (device = 'o') => enter(device, { ownerKey: 'owner-key' });
+  const accept = (host, guest) => room.hub.handle(host.member, { type: 'answer', id: guest.member.id, accept: true });
+  return { ...room, code, enter, owner, accept };
+}
+
+test('the owner walks in at any time, even after a guest', () => {
+  const { hub, enter, owner, accept, code } = owned();
+  assert.match(code, ROOM_CODE);
+  const first = enter('g');
+  assert.equal(first.last('waiting').answerable, false, 'a guest cannot take over an empty owned room');
+  const o = owner();
+  assert.equal(o.last('joined').owner, true);
+  assert.equal(o.last('join-request').name, 'g');
+  accept(o, first);
+  hub.handle(o.member, { type: 'chat', text: 'kept' });
+  hub.handle(o.member, { type: 'leave' });
+  hub.leave(o.member);
+  const back = owner('another-device');
+  assert.equal(back.last('joined').peer.name, 'g');
+  assert.equal(back.last('joined').chat.length, 1);
+});
+
+test('only the owner can accept, and one guest seat exists', () => {
+  const { hub, enter, owner, accept } = owned();
+  const o = owner();
+  const g = enter('g');
+  accept(o, g);
+  assert.equal(enter('x').last('error').code, 'room-full');
+  hub.leave(o.member);
+  hub.handle(g.member, { type: 'leave' });
+  hub.leave(g.member);
+  const x = enter('x');
+  assert.equal(x.last('joined'), undefined);
+  assert.ok(owner().last('joined'));
+});
+
+test('a wrong key does not make you the owner', () => {
+  const { enter, owner } = owned();
+  owner();
+  const fake = enter('f', { ownerKey: 'guess' });
+  assert.equal(fake.last('joined'), undefined);
+  assert.ok(fake.last('waiting'));
+});
+
+test('the owner stays the owner after a server restart', () => {
+  assert.equal(owned().owner().last('joined').owner, true);
 });

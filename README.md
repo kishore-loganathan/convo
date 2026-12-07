@@ -10,14 +10,15 @@ npm start          # http://localhost:3000
 npm test
 ```
 
-To try it alone, open the invite link in a second tab.
+To try it alone, open the invite link in a private window.
 
 ## What it does
 
 | Feature | How |
 | --- | --- |
-| Private room | 8-character code or invite link, two people at most |
-| Accept or decline | The first person is let in; the next one waits until they are accepted |
+| Private room | Code or invite link, two people at most |
+| Owner | Whoever creates a room can return any time without approval, from **Your rooms** |
+| Accept or decline | Only the owner lets people in |
 | Watch together | YouTube links and direct video links, with play, pause and seek kept in step |
 | Listen together | YouTube and direct audio links, with a shared queue |
 | Local files | One person opens a file and it is sent live to the other. Nothing is uploaded to the server |
@@ -35,7 +36,8 @@ To try it alone, open the invite link in a second tab.
 - Screen **sound** is most reliable in Chrome or Edge when sharing a tab with "Share tab audio" ticked.
 - The last 200 messages are kept. Older photos and voice messages are dropped to save memory.
 - Rooms live in memory. Restarting the server clears them, and empty rooms expire after 6 hours. Run one server instance only.
-- The first person into an empty room needs no approval. A newcomer to an empty room starts fresh, without the earlier chat or queue.
+- Ownership is a key stored in the creator's browser. Clearing site data, or using another browser or device, loses it.
+- Switching the audio track of a file works in Safari, and in Chrome or Edge with experimental web platform features enabled. Dolby audio stays unsupported.
 - Someone already accepted can refresh or reconnect without asking again. Pressing **Leave** ends that.
 
 ## Put it online

@@ -22,6 +22,10 @@
         <button id="join-button" class="primary" type="submit">Create room</button>
         <p id="lobby-error" class="error" role="alert" hidden></p>
       </form>
+      <div id="my-rooms" class="my-rooms" hidden>
+        <p class="muted">Your rooms</p>
+        <ul id="my-rooms-list"></ul>
+      </div>
       <div id="waiting" class="waiting" hidden>
         <p id="waiting-text" role="status"></p>
         <button id="cancel-wait">Cancel</button>
@@ -85,6 +89,8 @@
         <span id="duration" class="time">0:00</span>
         <button id="next" disabled aria-label="Next in queue" title="Next in queue">⏭</button>
         <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Your volume" title="Your volume">
+        <select id="audio-track" aria-label="Audio track" title="Audio track" hidden></select>
+        <button id="audio-help" title="Change the audio language" hidden>Audio</button>
         <button id="fullscreen" aria-label="Full screen" title="Full screen">⛶</button>
       </div>
       <p id="now-playing" class="now-playing muted"></p>
@@ -166,6 +172,14 @@
     </div>
   </div>
 
+  <dialog id="leave-dialog" aria-labelledby="leave-title">
+    <h2 id="leave-title">Leave the room?</h2>
+    <p id="leave-text"></p>
+    <form method="dialog">
+      <button value="stay">Stay</button>
+      <button value="leave" class="primary">Leave</button>
+    </form>
+  </dialog>
   <div id="menu" class="menu" hidden></div>
   <div id="emoji-picker" class="menu emoji-grid" hidden></div>
   <dialog id="lightbox"><img id="lightbox-image" alt="Shared photo"><form method="dialog"><button>Close</button></form></dialog>

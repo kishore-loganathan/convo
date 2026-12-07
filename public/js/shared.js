@@ -1,15 +1,25 @@
 // Logic used by both the browser and the server.
 
 // Raise this whenever the page and server change together, so open tabs know to reload.
-export const APP_VERSION = 3;
+export const APP_VERSION = 4;
 
-export const ROOM_CODE = /^[a-z0-9]{8}$/;
+// 12 characters for rooms with an owner; 8 for older rooms without one.
+export const ROOM_CODE = /^(?:[a-z0-9]{12}|[a-z0-9]{8})$/;
+export const OWNED_CODE_LENGTH = 12;
 // No 0/o/1/l/i, so a code can be read aloud without confusion.
 const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 export function newRoomCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+}
+
+/**
+ * An owned room's code is made from a hash of the owner's secret key, so the
+ * server can recognise the owner without storing anything.
+ */
+export function codeFromHash(bytes) {
+  return Array.from(bytes.slice(0, OWNED_CODE_LENGTH), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;

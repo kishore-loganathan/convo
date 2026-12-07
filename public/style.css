@@ -187,3 +187,13 @@ dialog::backdrop { background: #000c; }
   .more { opacity: 0; pointer-events: none; }
   .msg:hover .more { opacity: 0; }
 }
+
+.my-rooms { margin-top: 18px; }
+.my-rooms p { margin: 0 0 6px; }
+.my-rooms ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 190px; overflow-y: auto; }
+.my-rooms button { width: 100%; text-align: left; }
+#leave-dialog { width: min(360px, 94vw); }
+#leave-dialog p { overflow-wrap: anywhere; }
+#leave-dialog form { display: flex; gap: 10px; }
+#leave-dialog button { flex: 1; }
+select { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 7px; max-width: 140px; }
