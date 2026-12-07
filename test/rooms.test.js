@@ -387,3 +387,13 @@ test('a wrong key does not make you the owner', () => {
 test('the owner stays the owner after a server restart', () => {
   assert.equal(owned().owner().last('joined').owner, true);
 });
+
+test('pressing Leave frees the seat before the socket closes', () => {
+  const { hub, enter, owner, accept } = owned();
+  const o = owner();
+  const g = enter('g');
+  accept(o, g);
+  hub.handle(g.member, { type: 'leave' });
+  assert.equal(o.last('peer-left').id, g.member.id);
+  assert.ok(enter('x').last('waiting'));
+});
